@@ -3,8 +3,8 @@
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
   <a href="#"><img src="https://img.shields.io/badge/Architecture-Multi--Agent-10B981?style=for-the-badge&logo=openai&logoColor=white" alt="Multi-Agent"></a>
-  <a href="#"><img src="https://img.shields.io/badge/Evaluation-Synthetic%20Benchmark-3B82F6?style=for-the-badge&logo=pytest&logoColor=white" alt="Synthetic Benchmark"></a>
-  <a href="https://archive.ics.uci.edu/ml/datasets/mhealth+dataset"><img src="https://img.shields.io/badge/Dataset-MHEALTH%20%7C%20PAMAP2-F97316?style=for-the-badge&logo=database&logoColor=white" alt="Dataset"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Evaluation-MHEALTH%20%2B%20Real--World%20Test-3B82F6?style=for-the-badge&logo=pytest&logoColor=white" alt="Evaluation"></a>
+  <a href="https://archive.ics.uci.edu/ml/datasets/mhealth+dataset"><img src="https://img.shields.io/badge/Datasets-MHEALTH%20%7C%20SisFall%20%7C%20UNIVRFall-F97316?style=for-the-badge&logo=database&logoColor=white" alt="Dataset"></a>
 </p>
 
 ---
@@ -55,32 +55,58 @@ Raw Sensor Data (Parquet) & Fused Image Plots
 
 ---
 
-## 📊 Experimental Evaluation (Synthetic Benchmark, n = 299)
+## 📊 Experimental Evaluation
 
-The framework is evaluated on a **synthetic wearable anomaly benchmark dataset** consisting of **299 generated scenarios** constructed from real-world MHEALTH and PAMAP2 sensor recordings.
+Results below match the manuscript (IEEE Sensors Journal submission). All language-model systems use DeepSeek-V4-Flash.
 
-### 1. Detector-Level Performance (MHEALTH & PAMAP2)
+### 1. On-Device Fall Detector (TinyFallNet, perception layer)
 
-| Model | MHEALTH F1 | MHEALTH Acc | PAMAP2 F1 | PAMAP2 Acc |
-| :--- | :---: | :---: | :---: | :---: |
-| MOMENT | 0.3076 | 0.4991 | 0.7320 | 0.6390 |
-| GRU-AE | 0.3145 | 0.5009 | 0.5524 | 0.6606 |
-| Linear-AE | 0.4174 | 0.5016 | 0.5373 | 0.6679 |
-| TranAD | 0.7321 | 0.6964 | 0.4255 | 0.6169 |
-| **AgenticSensor (Ours - CSCAD)** | **`0.9105`** | **`0.9103`** | **`0.9330`** | **`0.9330`** |
+5-fold subject-disjoint cross-validation, trial level, F1 (%).
 
-### 2. End-to-End Multimodal Anomaly Diagnosis ($n = 299$)
-
-| System | State (TSA) | SemSim | Temporal (TIoU) | Event (EFA) | Event (TLC) |
+| Model | Params | MACs | UNIVRFall | SisFall | Own |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Codex | 0.3067 | 0.0940 | 0.1210 | 0.1700 | 0.2840 |
-| Copilot | 0.4370 | 0.1090 | 0.3100 | 0.1510 | 0.3670 |
-| SAGE | 0.7070 | 0.5907 | 0.4730 | 0.4530 | 0.4160 |
-| TSAD-style | 0.1100 | 0.5080 | 0.2790 | 0.4110 | 0.5960 |
-| **AgenticSensor (Vision Only)** | 0.1130 | 0.6670 | 0.6430 | 0.6830 | 0.7350 |
-| **AgenticSensor (Ours)** | **`0.7880`** *(+11.5%)* | **`0.7640`** *(+29.3%)* | **`0.8300`** *(+75.5%)* | **`0.7230`** *(+59.6%)* | **`0.7670`** *(+28.7%)* |
+| Bourke 2010 | – | – | 95.54 | 91.70 | 58.95 |
+| Kangas 2008 | – | – | 96.30 | 95.76 | 80.27 |
+| Chen 2005 | – | – | 93.92 | 89.07 | 90.41 |
+| CNN-BiLSTM | 181.7k | 5.47M | 97.82 | 97.90 | 83.75 |
+| Transformer | 105.1k | 9.02M | 97.41 | 97.76 | 93.71 |
+| Dilated TCN | 68.7k | 10.53M | 97.41 | 97.33 | 96.30 |
+| Multi-scale 1D-CNN | 69.3k | 3.94M | 97.49 | 98.03 | 91.16 |
+| **TinyFallNet (ours)** | **8.5k** | **0.09M** | 97.24 | 97.49 | 89.33 |
 
-> 📌 **Benchmark Context**: By fusing visual plot representations with numerical verification across synthetic anomaly scenarios, **AgenticSensor** demonstrates substantial relative gains in Temporal IoU (**+75.5%**) and Event Frame Accuracy (**+59.6%**) compared to external baseline configurations.
+TinyFallNet compiles to 37.5 KB of flash and 12 KB of RAM on the ESP32-S3 and detects all 67 falls in our own recordings (recall 100%).
+
+### 2. End-to-End Diagnosis
+
+| Data | System | THR | TIoU | EFA | TLC | TSA | SemSim |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| MHEALTH (injected impacts and device faults, n = 196) | Codex | 0.724 | 0.250 | 0.240 | 0.158 | 0.000 | 0.559 |
+| | Antigravity | 0.495 | 0.097 | 0.112 | 0.041 | 0.000 | 0.591 |
+| | Copilot | 0.474 | 0.063 | 0.469 | 0.214 | 0.000 | 0.586 |
+| | TSAD-Agents | 0.327 | 0.145 | 0.316 | 0.270 | 0.000 | 0.230 |
+| | SAGE | 0.755 | 0.518 | **0.837** | 0.694 | 0.000 | 0.631 |
+| | **AgenticSensor** | **0.954** | **0.645** | 0.801 | **0.781** | **0.628** | **0.775** |
+| Real-world test, waist-worn ESP32-S3 node † | Codex | 0.725 | 0.502 | 0.650 | 0.625 | 0.625 | 0.677 |
+| | Antigravity | 0.625 | 0.394 | 0.525 | 0.525 | 0.525 | 0.599 |
+| | SAGE | **0.925** | 0.323 | 0.325 | 0.325 | 0.000 | 0.520 |
+| | **AgenticSensor** | 0.875 | **0.658** | **0.775** | **0.775** | **0.750** | **0.733** |
+
+† Common subset of the test scenarios (Section S4 of the supplementary material). On real recordings, TSA is scored on coarse activity states. Per scenario, AgenticSensor uses 1.2k tokens and 1.6 s, SAGE 0.3k and 2 s, Codex 12k and 36 s, Antigravity 22k and 44 s.
+
+**Real-world test (214 scenarios: falls, coughing, rapid breathing)**
+- Correct event family in **92.3%** of observable events and **87.0%** for an unseen participant.
+- Before–event–after coarse state sequence recovered in **87.6%** of observable events.
+- False alarms on 6.0 h of everyday activity reduced from 7.5 to **4.0 per hour**.
+
+### 3. Ablation (observable real-world events)
+
+| Variant | EFA | TSA (7 activities) | TSA (coarse) | SemSim |
+| :--- | :---: | :---: | :---: | :---: |
+| w/o evidence table | 0.554 | 0.529 | 0.529 | 0.669 |
+| w/o HAR states | **0.926** | 0.545 | 0.826 | 0.762 |
+| **Full** | 0.923 | **0.772** | **0.876** | **0.812** |
+
+> 📌 Removing the evidence table lowers family accuracy from 0.923 to 0.554: the grounding, not the language model alone, drives the diagnosis.
 
 ---
 
@@ -88,8 +114,8 @@ The framework is evaluated on a **synthetic wearable anomaly benchmark dataset**
 
 1. **Clone repository:**
    ```bash
-   git clone https://github.com/your-username/agentic-sensor-perception.git
-   cd agentic-sensor-perception
+   git clone https://github.com/hoa-10/AgenticSensor-Interpretable-Wearable-Anomaly-Diagnosis-via-Multi-Agent-Reasoning.git
+   cd AgenticSensor-Interpretable-Wearable-Anomaly-Diagnosis-via-Multi-Agent-Reasoning
    ```
 
 2. **Set up virtual environment:**
